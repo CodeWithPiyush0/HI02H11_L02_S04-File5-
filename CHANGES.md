@@ -558,3 +558,19 @@ nothing until the mic is tapped. Card flag `mic_nudge_now` (T3 only, set by the 
 MEET_PAIR micTurn. The hand itself (pointNudgeAt, its styles) was already identical to theirs.
 Measured in both files: T3 word 1 hand + line at 0.36-0.37 s, repeat at 9.0 s; T3 word 2 and T5 both words at
 7.0 s; no console errors.
+
+## Round 22 (2026-12-02) — cover: the speaker waits for the greeting; the play button stays (grey) during a replay (File3 r153)
+
+Bug found by Yasir on the cover (also present in the QA-passed build):
+- **The cover's speaker repeated the greeting.** Tapped while the train was still arriving, it started the greeting at
+  once, and the cover then started it again when the train parked; tapped over the greeting, it restarted it. It is now
+  greyed (`.sg-vo.sg-vo-wait`) and does nothing until the cover's own greeting has finished, and its handler never
+  starts the greeting while a voice is playing.
+- **The play button vanished during a replay.** `.sg-btn.sg-waiting{ visibility:hidden; opacity:0 }` hid it whenever it
+  was waiting. Once the button has appeared, a replay now keeps it on screen as the grey disabled disc, untappable until
+  the voice ends; before it has first appeared it stays hidden as before.
+Engine: lesson_template.html (cover JS) + train_styles.css (the two rules), re-injected. Same fix as File3 r153 and the
+two hand-over copies.
+Measured with real taps: taps during the train arrival and the greeting start nothing (the greeting plays once); a tap
+after it replays it, with the play button visible and grey and a tap on it starting nothing; afterwards the button is
+live again and the lesson starts on T1; no console errors.

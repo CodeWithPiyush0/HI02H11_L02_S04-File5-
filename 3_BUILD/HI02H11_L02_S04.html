@@ -3149,7 +3149,12 @@ body.vo-lock .coach-body.dd-zone > .coach-face{ pointer-events:none !important; 
 /* [r103] Yasir: "when the VO is finished then only the play button will be visible - we don't need a
    disabled play button". Not on screen before the greeting has finished, nor while a replay of it
    plays; each time it becomes ready it pops in, then pulses. */
-.sg-btn:not(.lt-play-shown), .sg-btn.sg-waiting{ visibility:hidden; opacity:0; }
+.sg-btn:not(.lt-play-shown){ visibility:hidden; opacity:0; }
+/* [cover-fix] once the button has appeared, a replay of the greeting keeps it on screen as the grey disabled
+   disc (play_btn_disabled.svg) - visible, but it takes no tap until the voice ends (it used to vanish) */
+.sg-btn.lt-play-shown.sg-waiting{ visibility:visible; opacity:1; pointer-events:none; cursor:default; animation:none; }
+/* [cover-fix] the cover's speaker while the cover's own greeting has not finished: greyed, takes no tap */
+.sg-vo.sg-vo-wait{ opacity:.45; filter:grayscale(.75); pointer-events:none; }
 @keyframes ltPlayIn{
   0%  { opacity:0; transform:translateX(-50%) scale(.4); }
   70% { opacity:1; transform:translateX(-50%) scale(1.06); }
@@ -22393,11 +22398,18 @@ function boot(){
      RETURN: a greeting that reports back in under 600ms never sounded, because a refused clip
      comes back at once and a real 5s one cannot. Only a clip that actually ran counts. */
   let _landingPlayedOk = false;
+  /* [cover-fix] THE COVER'S SPEAKER WAITS FOR THE GREETING. Tapped while the train was still arriving, it
+     started the greeting at once - and the cover then started it again when the train parked; tapped over
+     a voice, it restarted it. It is now greyed and does nothing until the cover's own greeting has finished,
+     and it never starts the greeting over a voice that is playing. */
+  let _landingIntroDone = false;
+  const _introDone = ()=>{ _landingIntroDone = true; const v = $("sgVo"); if(v) v.classList.remove("sg-vo-wait"); };
+  { const v = $("sgVo"); if(v) v.classList.add("sg-vo-wait"); }
   const _speakLanding = ()=>{ if(!_onLandingNow()) return;
     const _t0 = Date.now();
     setStartBtnReady(false); disarmStartNudge();
     play(landSrc, ()=>{ if(Date.now() - _t0 > 600) _landingPlayedOk = true;
-                        setStartBtnReady(true); armStartNudge(); }); };
+                        setStartBtnReady(true); armStartNudge(); _introDone(); }); };
   const playLanding = (immediate)=>{
     if(!_onLandingNow()) return;
     if(!immediate && typeof window.landingTrainReady === "function"){
@@ -22416,10 +22428,12 @@ function boot(){
     setTimeout(()=>{
       if(!(_onLandingNow() && $("sgBtn") && $("sgBtn").disabled)) return;
       if(isPlaying && t < 25000){ _startBackstop(t + 1000); return; }
-      setStartBtnReady(true); armStartNudge();
+      setStartBtnReady(true); armStartNudge(); _introDone();
     }, t === 12000 ? 12000 : 1000);
   })(12000);
-  const sgVo = $("sgVo"); if(sgVo) sgVo.onclick = (e)=>{ e.stopPropagation(); playLanding(true); };   /* true = an explicit replay never waits for the train */
+  const sgVo = $("sgVo"); if(sgVo) sgVo.onclick = (e)=>{ e.stopPropagation();
+    if(!_landingIntroDone || isPlaying) return;   /* [cover-fix] not during the cover's intro, never over a voice */
+    playLanding(true); };   /* true = an explicit replay never waits for the train */
   // ---- [engine JS] r4/P2 boot loader: loader.gif until assets warm, then it dismisses ITSELF into
   // the landing (NO tap gate). DUAL auto-dismiss (window 'load' OR a 2.5s watchdog — never strand the
   // child), deduped by .done. The same handler adds body.loaded (unblocks the concept-strip stagger)
